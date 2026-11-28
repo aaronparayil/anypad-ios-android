@@ -12,7 +12,7 @@ Windows reads the gamepad and sends it to the Linux relay in WSL, which poses as
 
 - Windows 11 with WSL 2, and an Ubuntu distro as the **default** WSL distro. In it: `bluez`, `python3-dbus` and `python3-gi` (`sudo apt install bluez python3-dbus python3-gi`).
 - [usbipd-win](https://github.com/dorssel/usbipd-win). Its installer opens TCP port 3240 to your local network.
-- An **Intel** USB Bluetooth adapter (`usbipd list` shows `8087:...`). It's found automatically. Others are refused.
+- A USB Bluetooth adapter with Bluetooth LE: the laptop's own, or a dongle. It's found automatically. **Intel** is tested. **Realtek, Broadcom, Qualcomm and CSR** should work but are untested; for the first three, AnyPad installs their firmware package in WSL and loads the firmware there, because they lose it when Windows hands them over. **MediaTek** can't work: WSL's kernel has no driver for it.
 - A gamepad: XInput, or any DirectInput pad with at least 4 buttons and 2 axes. DirectInput pads start with the usual button order; use **Gamepad buttons** in AnyPad to teach it yours. Saved in `%LOCALAPPDATA%\anypad-ios\pads.txt`. No rumble for DirectInput.
 
 ## Play
@@ -61,11 +61,14 @@ To build it, run `build.cmd`. It uses the C# compiler that ships with Windows.
 - Clearing an outdated pairing automatically is only tested with a stand-in.
 - The Xbox button uses an undocumented Windows call. Rumble is sent to the gamepad; whether the motors respond depends on it.
 - Releasing an adapter left attached by an earlier run hasn't been tried on hardware.
+- Adapters other than Intel haven't been tried. If one doesn't start, the details name the firmware file it wanted. WSL's kernel can't read the distro's `/lib/firmware`, so AnyPad unpacks the adapter's files to `/var/lib/anypad/firmware`, shares them through `/mnt/wsl/anypad-firmware` and points the kernel there while it runs ([microsoft/WSL#41048](https://github.com/microsoft/WSL/issues/41048)). Tested with the real WSL kernel, without such an adapter.
 
 ## Files
 
 - `AnyPad.cs`, `AnyPadUi.cs`: the window. `controller.cs`: the engine, used by all three programs. `Target.cs`: the words for each phone. `Pads.cs`: gamepads. `in_wsl.sh`: the WSL side. `../assets/make_logo.py` draws the logo.
+- `Adapters.cs`: which adapter to use. `tests/AdaptersTest.cs` checks it with sample `usbipd list` lines.
 - `tests/PadsTest.cs`: checks the DirectInput mapping without a gamepad.
+- `tests/test_wsl_firmware.py`: run inside WSL as root; checks the firmware handling against WSL's real kernel.
 - AnyPad writes the WSL files it carries to `%LOCALAPPDATA%\anypad-ios\app` each time it opens.
 - `keyboard-test/`: a separate experiment, where Windows itself poses as a Bluetooth keyboard. It worked on one phone. Its gamepad mode didn't work as a controller on iOS.
 - `echo_frames.py`: checks the Windows-to-WSL link, with `controller.exe --child "wsl.exe -u root -- python3 <path>"`.

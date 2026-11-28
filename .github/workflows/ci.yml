@@ -48,6 +48,9 @@ jobs:
       - run: |
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:padstest.exe windows\Pads.cs windows\tests\PadsTest.cs && padstest.exe
         shell: cmd
+      - run: |
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:adapterstest.exe windows\Adapters.cs windows\tests\AdaptersTest.cs && adapterstest.exe
+        shell: cmd
       - uses: actions/upload-artifact@v4
         with:
           name: anypad-windows

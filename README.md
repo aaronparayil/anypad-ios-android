@@ -16,12 +16,24 @@ Pick the one for your computer and your phone. Each pair is the same program wit
 
 | | For iPhone and iPad | For Android |
 |---|---|---|
-| **[Windows](windows/README.md)**: one file, plus WSL and usbipd-win; uses this PC's Intel Bluetooth | `AnyPad-iOS.exe` | `AnyPad-Android.exe` |
+| **[Windows](windows/README.md)**: one file, plus WSL and usbipd-win; uses this PC's Bluetooth adapter | `AnyPad-iOS.exe` | `AnyPad-Android.exe` |
 | **[Linux](linux/README.md)**: a window or a terminal script; also from an Ubuntu "Try Ubuntu" USB stick | `AnyPad-Linux-iOS` | `AnyPad-Linux-Android` |
 
 Download them from [Releases](https://github.com/aaronparayil/anypad-ios-android/releases). The Android apps use only Bluetooth LE while they run, because Android may otherwise pair over classic Bluetooth, where there's no controller.
 
 **Android without a computer:** many Android phones and tablets accept a USB gamepad, or its 2.4 GHz dongle, directly through a USB-C (OTG) adapter. Try that first; AnyPad is for when it doesn't work.
+
+## Bluetooth adapters
+
+| Make | Linux | Windows (through WSL) |
+|---|---|---|
+| Intel | Works (tested: AX211) | Works (tested: AX211) |
+| Realtek | Should work | Should work: AnyPad loads its firmware inside WSL. Untested |
+| Broadcom, Qualcomm (Atheros) | Should work | Should work: AnyPad loads its firmware inside WSL. Untested |
+| CSR | Should work; cheap copies are often unreliable | Should work. Untested |
+| MediaTek | Should work | **Doesn't work**: WSL's kernel has no MediaTek Bluetooth driver |
+
+The adapter must support Bluetooth LE (4.0 or newer). Most laptops' built-in Bluetooth is a USB device, so it counts; a USB dongle works too. AnyPad finds the adapter by itself and says which make it found.
 
 ## Gamepads
 

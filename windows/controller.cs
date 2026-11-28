@@ -119,6 +119,7 @@ static class Program
     }
 
     static bool gui, dual;
+    static string adapterMake = "other";
     static string filesDir;
     static Process parent;
 
@@ -260,11 +261,15 @@ static class Program
         if (busId == null && !FindAdapter()) return 1;
         string line = DeviceLine();
         if (line == null) { Say("No USB device " + busId + ". See: usbipd list"); return 1; }
-        if (line.IndexOf("8087:", StringComparison.Ordinal) < 0)
+        var adapter = Adapters.Parse(line);
+        if (adapter == null)
         {
-            Say(busId + " does not look like the Intel Bluetooth adapter:\n  " + line.Trim());
+            Say(busId + " does not look like a Bluetooth adapter:\n  " + line.Trim());
             return 1;
         }
+        if (!adapter.Supported) { Say("FAIL: " + adapter.Describe() + "."); return 1; }
+        adapterMake = adapter.Make;
+        Say("Using the " + adapter.Describe() + ": " + adapter.Name + " (" + adapter.Vid + ":" + adapter.Pid + ")");
         string padId;
         if (PadKind(out padId) == 0) Say("No gamepad seen yet. Plug it in and turn it on; you can do it now.");
 
@@ -292,7 +297,7 @@ static class Program
         if (!Ask("Type y to continue (Windows will ask for admin approval) [y/N] ")) { Say("Nothing was changed."); return 0; }
 
         prepared = true;
-        if (Run("wsl.exe", "-u root -- bash \"" + Wsl(script) + "\" prepare " + (dual ? "dual" : "le")) != 0) { Say("FAIL: preparing WSL"); return 1; }
+        if (Run("wsl.exe", "-u root -- bash \"" + Wsl(script) + "\" prepare " + (dual ? "dual" : "le") + " " + adapterMake) != 0) { Say("FAIL: preparing WSL"); return 1; }
         if (stop) return 0;
         // Our rule still being there means an earlier run was cut off, so its share is ours to undo too.
         bool leftover = Quiet("netsh.exe", "advfirewall firewall show rule name=\"" + RuleName + "\"") == 0;
@@ -377,7 +382,8 @@ static class Program
     {
         public bool Usbipd, Attached;
         public int Adapters, Pad;
-        public string Radio, PadId;
+        public string Radio, PadId, AdapterText;
+        public Adapter Adapter;
         public List<string> Phones, Audio;
     }
 
@@ -386,10 +392,11 @@ static class Program
     {
         var c = new Checks { Usbipd = File.Exists(Usbipd) };
         c.Pad = PadKind(out c.PadId);
-        var intel = UsbLines().Where(l => l.IndexOf("8087:", StringComparison.Ordinal) >= 0
-            && l.IndexOf("bluetooth", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-        c.Adapters = intel.Count;
-        c.Attached = intel.Any(l => l.IndexOf("Attached", StringComparison.OrdinalIgnoreCase) >= 0);
+        var all = Adapters.Find(UsbLines());
+        c.Adapter = Adapters.Pick(all);
+        c.Adapters = c.Adapter != null ? 1 : all.Count(a => a.Supported) > 1 ? 2 : 0;
+        c.AdapterText = c.Adapter != null ? c.Adapter.Describe() : Adapters.WhyNone(all);
+        c.Attached = c.Adapter != null && c.Adapter.Attached;
         try { c.Radio = RadioState().GetAwaiter().GetResult(); } catch (Exception) { c.Radio = null; }
         FindBlockers(out c.Phones, out c.Audio);
         return c;
@@ -488,11 +495,15 @@ static class Program
 
     static string DeviceLine()
     {
-        if (busId == null) return UsbLines().FirstOrDefault(l => l.IndexOf("8087:", StringComparison.Ordinal) >= 0);
+        if (busId == null)
+        {
+            var a = Adapters.Pick(Adapters.Find(UsbLines()));
+            return a == null ? null : a.Line;
+        }
         return UsbLines().FirstOrDefault(l => Regex.IsMatch(l, @"^\s*" + Regex.Escape(busId) + @"\s"));
     }
 
-    static string[] UsbLines()
+    internal static string[] UsbLines()
     {
         if (!File.Exists(Usbipd)) return new string[0];
         var p = new Process();
@@ -614,14 +625,14 @@ static class Program
 
     static bool FindAdapter()
     {
-        var found = UsbLines().Where(l => l.IndexOf("8087:", StringComparison.Ordinal) >= 0
-            && l.IndexOf("bluetooth", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-        if (found.Count == 1)
+        var all = Adapters.Find(UsbLines());
+        var pick = Adapters.Pick(all);
+        if (pick != null)
         {
-            busId = Regex.Match(found[0], @"^\s*(\d+-\d+)").Groups[1].Value;
-            if (busId.Length > 0) return true;
+            busId = pick.BusId;
+            return true;
         }
-        Say(found.Count > 1 ? "More than one Intel Bluetooth adapter. Choose one with --busid:" : "No Intel Bluetooth adapter found. Other makes are not supported yet. USB devices:");
+        Say(Adapters.WhyNone(all) + ". USB devices:");
         foreach (var l in UsbLines()) Say("  " + l.Trim());
         return false;
     }

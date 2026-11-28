@@ -18,8 +18,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("AnyPad for iPhone and iPad")]
 #endif
 [assembly: AssemblyProduct("AnyPad")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 static class Gui
 {
@@ -282,6 +282,13 @@ class MainForm : Form
         });
     }
 
+    // The adapter's make decides whether WSL also needs firmware.
+    static string AdapterMake()
+    {
+        var a = Adapters.Pick(Adapters.Find(Program.UsbLines()));
+        return a == null ? "other" : a.Make;
+    }
+
     void CheckPackages()
     {
         if (!filesOk) return;
@@ -291,7 +298,7 @@ class MainForm : Form
             try
             {
                 bool ok = false;
-                int code = Program.RunCaptured("wsl.exe", "-u root -- bash \"" + Program.ToWsl(Path.Combine(files, "in_wsl.sh")) + "\" check",
+                int code = Program.RunCaptured("wsl.exe", "-u root -- bash \"" + Program.ToWsl(Path.Combine(files, "in_wsl.sh")) + "\" check " + AdapterMake(),
                     l => { if (l.Contains("anypad-packages-ok")) ok = true; });
                 // The script ran if bash was there, whatever it found.
                 int bash = Program.RunCaptured("wsl.exe", "-u root -- bash -c \"exit 7\"", l => { });
@@ -320,9 +327,9 @@ class MainForm : Form
             padOn ? "Gamepad buttons mixed up?" : "No gamepad: plug it in and turn it on", c.Pad == 3 ? "Set up" : null);
         Set("usbipd", c.Usbipd, "usbipd-win is not installed", "Get it");
         Set("wsl", packages == -1 ? (bool?)null : packages == 1,
-            packages == -1 ? "Checking WSL..." : packages == 0 ? "WSL needs 3 packages" : "WSL with Ubuntu is not set up",
+            packages == -1 ? "Checking WSL..." : packages == 0 ? "WSL needs a few packages" : "WSL with Ubuntu is not set up",
             packages == 0 ? "Install" : packages == 2 ? "How to" : null);
-        Set("adapter", c.Adapters == 1, c.Adapters > 1 ? "More than one Intel Bluetooth adapter" : c.Usbipd ? "No supported (Intel) Bluetooth adapter" : "Bluetooth adapter not checked yet", null);
+        Set("adapter", c.Adapters == 1, c.Usbipd ? c.AdapterText : "Bluetooth adapter not checked yet", null);
         bool off = c.Radio == "Off" || c.Attached;
         Set("bluetooth", off, c.Radio == null ? "Windows shows no Bluetooth: restart the PC" : "Turn Bluetooth off in Windows", c.Radio == null ? null : "Settings");
         Set("phones", c.Phones.Count == 0, "Remove from Windows: " + string.Join(", ", c.Phones), "Settings");
@@ -358,7 +365,9 @@ class MainForm : Form
 
     void InstallPackages()
     {
-        if (MessageBox.Show(this, "This installs bluez, python3-dbus and python3-gi in your default WSL distro, from Ubuntu's own servers.\n\nContinue?",
+        string make = AdapterMake();
+        string firmware = make == "realtek" || make == "broadcom" || make == "qualcomm" ? ", and the firmware for your adapter" : "";
+        if (MessageBox.Show(this, "This installs bluez, python3-dbus and python3-gi" + firmware + " in your default WSL distro, from Ubuntu's own servers.\n\nContinue?",
             "AnyPad", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         busy = true;
         Show("Installing...", Theme.Wait, "This can take a few minutes.");
@@ -366,7 +375,7 @@ class MainForm : Form
         Task.Run(() =>
         {
             int code = -1;
-            try { code = Program.RunCaptured("wsl.exe", "-u root -- bash \"" + Program.ToWsl(Path.Combine(files, "in_wsl.sh")) + "\" install", l => Post(() => Append(l))); }
+            try { code = Program.RunCaptured("wsl.exe", "-u root -- bash \"" + Program.ToWsl(Path.Combine(files, "in_wsl.sh")) + "\" install " + make, l => Post(() => Append(l))); }
             catch (Exception e) { Post(() => Append(e.Message)); }
             Post(() => { busy = false; if (code != 0) { problem = "The packages could not be installed. See the details."; ShowLog(); } packages = -1; CheckPackages(); });
         });

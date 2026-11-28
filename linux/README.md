@@ -4,7 +4,7 @@ The gamepad plugs into the Linux laptop, and the laptop poses as a Bluetooth LE 
 
 ## What you need
 
-- A Bluetooth adapter that supports LE peripheral mode. Tried on one laptop: Intel AX211, Ubuntu 24.04 (BlueZ 5.72).
+- A Bluetooth adapter that supports LE peripheral mode: most with Bluetooth 4.0 or newer, of any make (Intel, Realtek, MediaTek, Broadcom, Qualcomm). Ubuntu loads their firmware itself. Tried on one laptop: Intel AX211, Ubuntu 24.04 (BlueZ 5.72).
 - A gamepad. Xbox-type pads are read exactly; other pads use the usual button order, and PlayStation and Nintendo drivers are understood.
 
 ## Two apps

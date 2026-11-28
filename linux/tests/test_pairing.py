@@ -103,7 +103,7 @@ t.stop()
 print("== window times out; previous setting was on")
 t = Run("--pair-seconds", "3", old="1")
 chk("open", t.pairable()[-1] == "1")
-time.sleep(3)
+time.sleep(3.5)         # a little past the 3 s window, so the check never races it
 chk("closed on time", t.pairable()[-1] == "0" and t.ask(A) == "rejected")
 o, rc, p = t.stop()
 chk("previous setting restored", p[-1] == "1", p)
